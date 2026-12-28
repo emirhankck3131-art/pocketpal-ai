@@ -14,10 +14,18 @@ jobs:
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - run: yarn install --frozen-lockfile
-      - name: Sahte google-services.json
+      - name: Kurobunnyx AI yap
         run: |
+          sed -i -E "s/(applicationId[ =]+[\"'])([^\"']+)/\1\2.kurobunnyx/" android/app/build.gradle
+          find android/app/src -name strings.xml -exec sed -i -E 's#(<string name="app_name"[^>]*>)[^<]*#\1Kurobunnyx AI#' {} +
+          test -f icon.jpg
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
+          find android/app/src -path '*res/mipmap*' -name 'ic_launcher*' -delete
+          DIR=android/app/src/main/res/mipmap-xxxhdpi
+          mkdir -p $DIR
+          convert icon.jpg -resize 192x192^ -gravity north -extent 192x192 $DIR/ic_launcher.png
+          cp $DIR/ic_launcher.png $DIR/ic_launcher_round.png
           PKG=$(grep -oP "applicationId\s*=?\s*[\"']\K[^\"']+" android/app/build.gradle | head -1)
-          echo "Paket: $PKG"
           cat > android/app/google-services.json <<EOF
           {"project_info":{"project_number":"123456789012","project_id":"kurobunnyx"},
           "client":[{"client_info":{"mobilesdk_app_id":"1:123456789012:android:0123456789abcdef",
