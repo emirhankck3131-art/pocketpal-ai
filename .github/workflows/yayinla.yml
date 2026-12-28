@@ -1,0 +1,19 @@
+name: Yayinla
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  yayinla:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - run: |
+          ID=$(gh run list --workflow apk.yml --status success --limit 1 --json databaseId -q '.[0].databaseId')
+          gh run download $ID -n apk -D out
+          APK=$(find out -name '*.apk' | head -1)
+          unzip -tq "$APK"
+          cp "$APK" KurobunnyxAI.apk
+          gh release create v$GITHUB_RUN_NUMBER KurobunnyxAI.apk --title "Kurobunnyx AI" --notes "PocketPal AI (MIT) tabanli"
