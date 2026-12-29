@@ -32,6 +32,14 @@ jobs:
           degistir(c, r"'#DEE0E6'", "'#FFD9E6'")
           degistir(c, r"'#5B5E66'", "'#8A3458'")
 
+          # acik temanin arka plani
+          s = open(c, encoding='utf-8').read()
+          i = s.index('primary: DARK_PRIMARY')
+          acik, n = re.subn(r"(?m)^(\s*(?:background|surface):\s*)[^,\n]+,", r"\1'#FFE4EF',", s[:i])
+          print('arka plan:', n)
+          assert n > 0, 'arka plan bulunamadi'
+          open(c, 'w', encoding='utf-8').write(acik + s[i:])
+
           def cevir(v):
               if isinstance(v, dict): return {k: cevir(x) for k, x in v.items()}
               if isinstance(v, list): return [cevir(x) for x in v]
@@ -42,7 +50,6 @@ jobs:
           for f in glob.glob('src/**/locales/*.json', recursive=True):
               d = json.load(open(f, encoding='utf-8'))
               json.dump(cevir(d), open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
-              print('yazilar:', f)
           EOF
           python3 yap.py
           sed -i -E "s/(applicationId[ =]+[\"'])([^\"']+)/\1\2.kurobunnyx/" android/app/build.gradle
