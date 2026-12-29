@@ -6,10 +6,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          echo "=== KARAKTER ==="
-          grep -rnwE "Pip|Lookie" src --include=*.ts --include=*.tsx --include=*.json --exclude-dir=__tests__ --exclude=*.test.* | grep -vE "locales/[a-z_A-Z-]+\.json" | head -40
-          echo "=== RENK ==="
-          grep -rnE "primary[A-Za-z]*['\"]?\s*[:=]" src/theme src/utils/theme* src/design* 2>/dev/null | head -40
-          ls src src/theme src/locales 2>/dev/null
-          echo "=== YAZI ==="
-          grep -n "PocketPal" src/locales/en.json src/locales/tr.json 2>/dev/null | head -40
+          F=$(grep -rlE "noModelsAvailable|NoModels|downloadToStart" src --include=*.tsx | grep -v test)
+          for f in $F; do echo "=== $f"; grep -nE "require\(|import .*(svg|png|Icon|Logo)|<Image|Logo|Svg" $f; done
+          echo "=== DOSYALAR"
+          find src assets -iname "*logo*" -o -iname "*pocket*" -o -iname "*mascot*" | grep -v node_modules | head -30
