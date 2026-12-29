@@ -7,13 +7,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Kurobunnyx AI yap
         run: |
+          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
           cat > yap.py <<'EOF'
           import re, json, glob
 
           def degistir(yol, eski, yeni):
               s = open(yol, encoding='utf-8').read()
               s, n = re.subn(eski, lambda m: m.expand(yeni), s)
-              print(yol, n, eski)
               assert n > 0, 'BULUNAMADI: ' + eski
               open(yol, 'w', encoding='utf-8').write(s)
 
@@ -31,14 +31,22 @@ jobs:
           degistir(c, r"(DARK_PRIMARY\b[^=\n]*=\s*)['\"]#\w+['\"]", r"\1'#FF8FB8'")
           degistir(c, r"'#DEE0E6'", "'#FFD9E6'")
           degistir(c, r"'#5B5E66'", "'#8A3458'")
-
-          # acik temanin arka plani
           s = open(c, encoding='utf-8').read()
           i = s.index('primary: DARK_PRIMARY')
           acik, n = re.subn(r"(?m)^(\s*(?:background|surface):\s*)[^,\n]+,", r"\1'#FFE4EF',", s[:i])
-          print('arka plan:', n)
           assert n > 0, 'arka plan bulunamadi'
           open(c, 'w', encoding='utf-8').write(acik + s[i:])
+
+          # Turkce: varsayilan dil dosyasini Turkce yap
+          def birlestir(en, tr):
+              if isinstance(en, dict):
+                  tr = tr if isinstance(tr, dict) else {}
+                  return {k: birlestir(v, tr.get(k)) for k, v in en.items()}
+              return tr if tr else en
+
+          def oku(f): return json.load(open(f, encoding='utf-8'))
+          def yaz(f, d): json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          yaz('src/locales/en.json', birlestir(oku('src/locales/en.json'), oku('src/locales/tr.json')))
 
           def cevir(v):
               if isinstance(v, dict): return {k: cevir(x) for k, x in v.items()}
@@ -47,15 +55,18 @@ jobs:
                   return re.sub(r'PocketPal( AI)?', 'Kurobunnyx AI', v).replace('Pip', 'Kurobunnyx')
               return v
 
-          for f in glob.glob('src/**/locales/*.json', recursive=True):
-              d = json.load(open(f, encoding='utf-8'))
-              json.dump(cevir(d), open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+          for f in glob.glob('src/locales/*.json'):
+              yaz(f, cevir(oku(f)))
           EOF
           python3 yap.py
+          # maskot ve acilis gorselini gorunmez yap
+          for f in src/assets/pocketpal*.png $(find android/app/src -path '*/res/*' \( -iname '*splash*.png' -o -iname '*logo*.png' \)); do
+            echo "gizlendi: $f"
+            convert "$f" -alpha set -channel A -evaluate set 0 +channel "$f"
+          done
+          convert -size 1x1 xc:none src/assets/pocketpal.gif
           sed -i -E "s/(applicationId[ =]+[\"'])([^\"']+)/\1\2.kurobunnyx/" android/app/build.gradle
           find android/app/src -name strings.xml -exec sed -i -E 's#(<string name="app_name"[^>]*>)[^<]*#\1Kurobunnyx AI#' {} +
-          test -f icon.jpg
-          command -v convert || (sudo apt-get update && sudo apt-get install -y imagemagick)
           find android/app/src -path '*res/mipmap*' -name 'ic_launcher*' -delete
           DIR=android/app/src/main/res/mipmap-xxxhdpi
           mkdir -p $DIR
