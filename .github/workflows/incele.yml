@@ -6,7 +6,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          F=$(grep -rlE "noModelsAvailable|NoModels|downloadToStart" src --include=*.tsx | grep -v test)
-          for f in $F; do echo "=== $f"; grep -nE "require\(|import .*(svg|png|Icon|Logo)|<Image|Logo|Svg" $f; done
-          echo "=== DOSYALAR"
-          find src assets -iname "*logo*" -o -iname "*pocket*" -o -iname "*mascot*" | grep -v node_modules | head -30
+          echo "=== DIL DOSYALARI"; find src -path "*locales*" -type f
+          echo "=== DIL KODU"; grep -rnE "en\.json|supportedLanguages|language: *'en'|_language\b.*=" src --include=*.ts | grep -v test | head -25
+          echo "=== ACILIS"; grep -rniE "splash|bootsplash" android/app/src/main | head -20
+          find android/app/src/main/res -iname "*splash*" -o -iname "*launch*" -o -iname "*logo*"
+          grep -rnilE "splash" src --include=*.tsx | grep -v test
