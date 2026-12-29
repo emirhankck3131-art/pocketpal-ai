@@ -11,12 +11,14 @@ jobs:
           cat > yap.py <<'EOF'
           import re, json, glob
 
-          def degistir(yol, eski, yeni):
-              s = open(yol, encoding='utf-8').read()
-              s, n = re.subn(eski, lambda m: m.expand(yeni), s)
-              assert n > 0, 'BULUNAMADI: ' + eski
-              open(yol, 'w', encoding='utf-8').write(s)
+          def oku(f): return open(f, encoding='utf-8').read()
+          def kaydet(f, s): open(f, 'w', encoding='utf-8').write(s)
+          def degistir(f, eski, yeni):
+              s, n = re.subn(eski, lambda m: m.expand(yeni), oku(f))
+              assert n > 0, 'BULUNAMADI: ' + f + ' ' + eski
+              kaydet(f, s)
 
+          # karakter
           prompt = 'Senin adın Kurobunnyx. Kodlamada yardımcı olan samimi bir asistansın. Türkçe konuş, kısa açıkla ve çalışan kod ver.'
           p = 'src/store/PalStore.ts'
           degistir(p, r"p\.name === 'Pip'", "p.name === 'Kurobunnyx'")
@@ -26,42 +28,61 @@ jobs:
           degistir(o, r"name: 'Pip'", "name: 'Kurobunnyx'")
           degistir(o, r'"You are Pip,[^"\n]*"', '"' + prompt + '"')
 
+          # pembe tema
           c = 'src/theme/tokens/colors.ts'
           degistir(c, r"(LIGHT_PRIMARY\b[^=\n]*=\s*)['\"]#\w+['\"]", r"\1'#C2336B'")
           degistir(c, r"(DARK_PRIMARY\b[^=\n]*=\s*)['\"]#\w+['\"]", r"\1'#FF8FB8'")
           degistir(c, r"'#DEE0E6'", "'#FFD9E6'")
           degistir(c, r"'#5B5E66'", "'#8A3458'")
-          s = open(c, encoding='utf-8').read()
+          s = oku(c)
           i = s.index('primary: DARK_PRIMARY')
           acik, n = re.subn(r"(?m)^(\s*(?:background|surface):\s*)[^,\n]+,", r"\1'#FFE4EF',", s[:i])
           assert n > 0, 'arka plan bulunamadi'
-          open(c, 'w', encoding='utf-8').write(acik + s[i:])
+          kaydet(c, acik + s[i:])
 
-          # Turkce: varsayilan dil dosyasini Turkce yap
-          def birlestir(en, tr):
-              if isinstance(en, dict):
-                  tr = tr if isinstance(tr, dict) else {}
-                  return {k: birlestir(v, tr.get(k)) for k, v in en.items()}
-              return tr if tr else en
+          # diller: sadece Turkce ve English
+          x = 'src/locales/index.ts'
+          degistir(x, r"const languageRegistry = \{[\s\S]*?\} as const;",
+              "const languageRegistry = {\n  tr: {displayName: 'Türkçe (TR)'},\n  en: {displayName: 'English (EN)'},\n} as const;")
+          degistir(x, r"(export const languageDisplayNames[^=]*= \{)[\s\S]*?\n\};",
+              r"\1" + "\n  tr: languageRegistry.tr.displayName,\n  en: languageRegistry.en.displayName,\n};")
+          degistir(x, r"case 'ar':", "case 'tr':\n      return require('./tr.json');\n    case 'ar':")
+          degistir(x, r"get ar\(\): Translations \{", "get tr(): Translations {\n    return getTranslations('tr');\n  },\n  get ar(): Translations {")
+          degistir(x, r"en: require\('dayjs/locale/en'\),", "en: require('dayjs/locale/en'),\n    tr: require('dayjs/locale/tr'),")
+          degistir('src/store/UIStore.ts', r"(_language: AvailableLanguage = )'en'", r"\1'tr'")
 
-          def oku(f): return json.load(open(f, encoding='utf-8'))
-          def yaz(f, d): json.dump(d, open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
-          yaz('src/locales/en.json', birlestir(oku('src/locales/en.json'), oku('src/locales/tr.json')))
+          # tanitim ekranlarindaki cizimler
+          sayi = 0
+          for f in glob.glob('src/screens/OnboardingScreens/**/*.tsx', recursive=True):
+              if '/illustrations/' in f or '__tests__' in f: continue
+              s = oku(f)
+              adlar = []
+              for m in re.finditer(r"import\s*\{([^}]*)\}\s*from\s*'[^']*illustrations[^']*'", s):
+                  adlar += [a.split()[-1] for a in m.group(1).split(',') if a.strip()]
+              for a in adlar:
+                  s, n = re.subn(r"<%s\b[^>]*?/>" % a, "<></>", s)
+                  print(f, a, n)
+                  sayi += n
+              kaydet(f, s)
+          assert sayi >= 2, 'cizim bulunamadi'
 
+          # palshub kutusu ve Oturum Ac
+          degistir('src/screens/PalsScreen/PalsScreen.tsx', r"!authService\.isAuthenticated && showAuthBar", "false")
+          degistir('src/screens/PalsScreen/components/BottomActionBar/BottomActionBar.tsx',
+              r"\{/\* Profile \*/\}[\s\S]*?onActionPress\('profile'\)\}\s*/>", "")
+
+          # yazilar
           def cevir(v):
-              if isinstance(v, dict): return {k: cevir(x) for k, x in v.items()}
-              if isinstance(v, list): return [cevir(x) for x in v]
+              if isinstance(v, dict): return {k: cevir(y) for k, y in v.items()}
+              if isinstance(v, list): return [cevir(y) for y in v]
               if isinstance(v, str):
                   return re.sub(r'PocketPal( AI)?', 'Kurobunnyx AI', v).replace('Pip', 'Kurobunnyx')
               return v
-
           for f in glob.glob('src/locales/*.json'):
-              yaz(f, cevir(oku(f)))
+              kaydet(f, json.dumps(cevir(json.loads(oku(f))), ensure_ascii=False, indent=2))
           EOF
           python3 yap.py
-          # maskot ve acilis gorselini gorunmez yap
-          for f in src/assets/pocketpal*.png $(find android/app/src -path '*/res/*' \( -iname '*splash*.png' -o -iname '*logo*.png' \)); do
-            echo "gizlendi: $f"
+          for f in src/assets/pocketpal*.png src/assets/onboarding/screen-3-cards*.png; do
             convert "$f" -alpha set -channel A -evaluate set 0 +channel "$f"
           done
           convert -size 1x1 xc:none src/assets/pocketpal.gif
