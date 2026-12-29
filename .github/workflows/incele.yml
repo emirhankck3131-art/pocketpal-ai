@@ -5,11 +5,4 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: |
-          echo "=== INDEX"; cat src/locales/index.ts
-          echo "=== VARSAYILAN"; grep -nE "language|Language" src/store/UIStore.ts
-          echo "=== TANITIM"
-          grep -rnE "require\(|\.(png|svg)'|Mascot" src/screens/OnboardingScreens --include=*.tsx | grep -v test | head -30
-          ls src/screens/OnboardingScreens/illustrations src/assets
-          echo "=== OTURUM"
-          grep -rniE "signin|sign_in|SignIn|authbar|palshub\.ai" src/screens/PalsScreen --include=*.tsx | grep -v test | head -40
+      - run: cat src/screens/OnboardingScreens/Onboarding1Screen/Onboarding1Screen.tsx
