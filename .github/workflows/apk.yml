@@ -5,17 +5,46 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - run: yarn install --frozen-lockfile
       - name: Kurobunnyx AI yap
         run: |
+          cat > yap.py <<'EOF'
+          import re, json, glob
+
+          def degistir(yol, eski, yeni):
+              s = open(yol, encoding='utf-8').read()
+              s, n = re.subn(eski, lambda m: m.expand(yeni), s)
+              print(yol, n, eski)
+              assert n > 0, 'BULUNAMADI: ' + eski
+              open(yol, 'w', encoding='utf-8').write(s)
+
+          prompt = 'Senin adın Kurobunnyx. Kodlamada yardımcı olan samimi bir asistansın. Türkçe konuş, kısa açıkla ve çalışan kod ver.'
+          p = 'src/store/PalStore.ts'
+          degistir(p, r"p\.name === 'Pip'", "p.name === 'Kurobunnyx'")
+          degistir(p, r"name: 'Pip'", "name: 'Kurobunnyx'")
+          degistir(p, r"'You are Pip,[^'\n]*'", "'" + prompt + "'")
+          o = 'src/store/onboarding/onboardingPals.ts'
+          degistir(o, r"name: 'Pip'", "name: 'Kurobunnyx'")
+          degistir(o, r'"You are Pip,[^"\n]*"', '"' + prompt + '"')
+
+          c = 'src/theme/tokens/colors.ts'
+          degistir(c, r"(LIGHT_PRIMARY\b[^=\n]*=\s*)['\"]#\w+['\"]", r"\1'#C2336B'")
+          degistir(c, r"(DARK_PRIMARY\b[^=\n]*=\s*)['\"]#\w+['\"]", r"\1'#FF8FB8'")
+          degistir(c, r"'#DEE0E6'", "'#FFD9E6'")
+          degistir(c, r"'#5B5E66'", "'#8A3458'")
+
+          def cevir(v):
+              if isinstance(v, dict): return {k: cevir(x) for k, x in v.items()}
+              if isinstance(v, list): return [cevir(x) for x in v]
+              if isinstance(v, str):
+                  return re.sub(r'PocketPal( AI)?', 'Kurobunnyx AI', v).replace('Pip', 'Kurobunnyx')
+              return v
+
+          for f in glob.glob('src/**/locales/*.json', recursive=True):
+              d = json.load(open(f, encoding='utf-8'))
+              json.dump(cevir(d), open(f, 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
+              print('yazilar:', f)
+          EOF
+          python3 yap.py
           sed -i -E "s/(applicationId[ =]+[\"'])([^\"']+)/\1\2.kurobunnyx/" android/app/build.gradle
           find android/app/src -name strings.xml -exec sed -i -E 's#(<string name="app_name"[^>]*>)[^<]*#\1Kurobunnyx AI#' {} +
           test -f icon.jpg
@@ -33,6 +62,15 @@ jobs:
           "api_key":[{"current_key":"AIza00000000000000000000000000000000000"}]}],
           "configuration_version":"1"}
           EOF
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - run: yarn install --frozen-lockfile
       - run: cd android && ./gradlew assembleProdRelease -PreactNativeArchitectures=arm64-v8a
       - uses: actions/upload-artifact@v4
         with:
