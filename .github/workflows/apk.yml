@@ -61,7 +61,6 @@ jobs:
                   adlar += [a.split()[-1] for a in m.group(1).split(',') if a.strip()]
               for a in adlar:
                   s, n = re.subn(r"<%s\b[^>]*?/>" % a, "<></>", s)
-                  print(f, a, n)
                   sayi += n
               kaydet(f, s)
           assert sayi >= 2, 'cizim bulunamadi'
@@ -70,6 +69,27 @@ jobs:
           degistir('src/screens/PalsScreen/PalsScreen.tsx', r"!authService\.isAuthenticated && showAuthBar", "false")
           degistir('src/screens/PalsScreen/components/BottomActionBar/BottomActionBar.tsx',
               r"\{/\* Profile \*/\}[\s\S]*?onActionPress\('profile'\)\}\s*/>", "")
+
+          # hakkinda ekrani
+          h = 'src/screens/AboutScreen/AboutScreen.tsx'
+          degistir(h, r">\s*PocketPal AI\s*</Text>", ">Kurobunnyx AI</Text>")
+          degistir(h, r"<View style=\{styles\.section\}>\s*<Text style=\{styles\.sectionTitle\}>\{l10n\.about\.supportProject\}[\s\S]*?</View>",
+              """<View style={styles.section}>
+            <Text style={styles.sectionTitle}>Geliştiriciye düşüncelerinizi paylaşın</Text>
+            <Button
+              mode="outlined"
+              style={styles.actionButton}
+              onPress={() => Linking.openURL('https://t.me/kurobunnyX')}>
+              Telegram: @kurobunnyX
+            </Button>
+          </View>""")
+          degistir(h, r"\{\s*id: 'privacy',[\s\S]*?(?=\{\s*id: 'notices')", "")
+          s = oku(h)
+          isaret = '{noticeSections.map('
+          assert isaret in s, 'lisans yeri bulunamadi'
+          lisans = 'PocketPal AI\n\n' + oku('LICENSE')
+          ek = '<Text selectable style={styles.noticesText}>{' + json.dumps(lisans) + '}</Text>\n          '
+          kaydet(h, s.replace(isaret, ek + isaret, 1))
 
           # yazilar
           def cevir(v):
