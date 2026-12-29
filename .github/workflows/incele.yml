@@ -6,8 +6,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          echo "=== DIL DOSYALARI"; find src -path "*locales*" -type f
-          echo "=== DIL KODU"; grep -rnE "en\.json|supportedLanguages|language: *'en'|_language\b.*=" src --include=*.ts | grep -v test | head -25
-          echo "=== ACILIS"; grep -rniE "splash|bootsplash" android/app/src/main | head -20
-          find android/app/src/main/res -iname "*splash*" -o -iname "*launch*" -o -iname "*logo*"
-          grep -rnilE "splash" src --include=*.tsx | grep -v test
+          echo "=== INDEX"; cat src/locales/index.ts
+          echo "=== VARSAYILAN"; grep -nE "language|Language" src/store/UIStore.ts
+          echo "=== TANITIM"
+          grep -rnE "require\(|\.(png|svg)'|Mascot" src/screens/OnboardingScreens --include=*.tsx | grep -v test | head -30
+          ls src/screens/OnboardingScreens/illustrations src/assets
+          echo "=== OTURUM"
+          grep -rniE "signin|sign_in|SignIn|authbar|palshub\.ai" src/screens/PalsScreen --include=*.tsx | grep -v test | head -40
